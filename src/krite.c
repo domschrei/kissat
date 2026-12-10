@@ -1,12 +1,15 @@
 #include "krite.h"
+#include "error.h"
 #include "inline.h"
 #include "internal.h"
+#include "print.h"
+#include "require.h"
+#include "resize.h"
 #include "statistics.h"
 #include "watch.h"
-#include "error.h"
-#include "require.h"
 
 #include <inttypes.h>
+#include <string.h>
 
 void kissat_write_dimacs (kissat *solver, FILE *file) {
   size_t imported = SIZE_STACK (solver->import);
@@ -51,7 +54,7 @@ unsigned gather_units (kissat * solver, bool report) {
   size_t imported = SIZE_STACK (solver->import);
   if (imported) imported--;
   unsigned num_units = 0;
-  for (int elit = 1; elit <= imported; elit++) {
+  for (int elit = 1; elit <= (int)imported; elit++) {
     kissat_require_valid_external_internal (elit);
     const unsigned eidx = ABS (elit);
     if (eidx >= SIZE_STACK (solver->import)) continue;
@@ -74,10 +77,17 @@ unsigned gather_units (kissat * solver, bool report) {
 
 void kissat_report_dimacs (kissat * solver) {
   size_t imported = SIZE_STACK (solver->import);
+  //Need to subtract one because the first variable on the import stack is a dummy.
+  //such that stack index 1 correspond to variable 1
   if (imported) imported--;
+  if (GET_OPTION(mallob_sweeping) && solver->inconsistent) {
+    kissat_custom_message (solver, 1, "SWEEPER will not report dimacs because UNSAT");
+    return;
+  }
   unsigned num_units = gather_units(solver, false);
   bool do_report = solver->begin_report (solver->report_preprocess_state, imported, BINIRR_CLAUSES + num_units);
   if (!do_report) return;
+  kissat_custom_message (solver, 1, "SWEEPER reports final formula via kissat_report_dimacs");
   assert (solver->watching);
   if (solver->watching) {
     for (all_literals (ilit))
