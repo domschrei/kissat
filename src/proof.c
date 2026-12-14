@@ -61,6 +61,7 @@ void kissat_init_proof (kissat *solver, file *file, bool binary) {
   assert (file);
   assert (!solver->proof);
   proof *proof = kissat_calloc (solver, 1, sizeof (struct proof));
+  mtx_init(&(proof->buffer.lock), mtx_plain);
   proof->binary = binary;
   proof->file = file;
   proof->solver = solver;
@@ -71,6 +72,7 @@ void kissat_init_proof (kissat *solver, file *file, bool binary) {
 void kissat_init_ext_proof (kissat *solver) {
   assert (!solver->proof);
   proof *proof = kissat_calloc (solver, 1, sizeof (struct proof));
+  mtx_init(&(proof->buffer.lock), mtx_plain);
   proof->binary = false;
   proof->file = 0;
   proof->solver = solver;
@@ -80,6 +82,7 @@ void kissat_init_ext_proof (kissat *solver) {
 void kissat_init_palrup_proof (kissat *solver, int num_original_clauses, int max_num_solvers, int solver_rank, const char* path) {
   assert (!solver->proof);
   proof *proof = kissat_calloc (solver, 1, sizeof (struct proof));
+  mtx_init(&(proof->buffer.lock), mtx_plain);
   proof->binary = true;
 
   // create proof file
@@ -92,8 +95,6 @@ void kissat_init_palrup_proof (kissat *solver, int num_original_clauses, int max
   uint64_t next_id = (uint64_t)num_original_clauses;
   solver->last_id = next_id - (next_id % proof->num_solvers) + proof->solver_id;
 
-  INIT_STACK (proof->line);
-  mtx_init(&(proof->buffer.lock), mtx_plain);
   proof->solver = solver;
   solver->proof = proof;
 }
@@ -395,6 +396,7 @@ static void print_added_proof_line (proof *proof) {
 #if !defined(NDEBUG) || defined(LOGGING)
     CLEAR_STACK (proof->imported);
 #endif
+    mtx_unlock(&(proof->buffer.lock));
     return;
   }
   if (proof->solver->palrup) {
@@ -430,6 +432,7 @@ static void print_delete_proof_line (proof *proof) {
 #if !defined(NDEBUG) || defined(LOGGING)
     CLEAR_STACK (proof->imported);
 #endif
+    mtx_unlock(&(proof->buffer.lock));
     return;
   }
   write_char (proof, 'd');
